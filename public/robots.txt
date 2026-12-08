@@ -1,0 +1,7 @@
+# SM3 Creative — https://sm3-creative.com
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin/
+
+Sitemap: https://sm3-creative.com/sitemap.xml

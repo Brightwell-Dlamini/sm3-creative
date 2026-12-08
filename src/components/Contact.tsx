@@ -1,7 +1,17 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Mail, Phone, MapPin, Send } from 'lucide-react';
+import { getSiteSettings } from '../lib/content';
+import type { SiteSettings } from '../types/database';
+import { FALLBACK_SETTINGS } from '../types/database';
 
 export default function Contact() {
+  const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SETTINGS);
+
+  useEffect(() => {
+    getSiteSettings().then(setSettings);
+  }, []);
+
   const enquiryTypes = [
     'Brand Management',
     'Advertising',
@@ -10,6 +20,8 @@ export default function Contact() {
     'Content Production',
     'IT Solutions'
   ];
+
+  const phoneDisplay = [settings.phone_primary, settings.phone_secondary].filter(Boolean).join(' / ') || FALLBACK_SETTINGS.phone_primary;
 
   return (
     <section id="contact" className="py-24 bg-white dark:bg-zinc-950 transition-colors duration-300">
@@ -85,7 +97,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-widest">Phone</p>
-                  <p className="font-medium hover:text-brand-blue dark:text-zinc-300 transition-colors cursor-pointer">(+268) 7812 1769 / 7912 1769</p>
+                  <p className="font-medium hover:text-brand-blue dark:text-zinc-300 transition-colors cursor-pointer">{phoneDisplay}</p>
                 </div>
               </div>
               <div className="flex items-center space-x-4">
@@ -94,7 +106,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-widest">Email</p>
-                  <p className="font-medium hover:text-brand-blue dark:text-zinc-300 transition-colors cursor-pointer">marketing@sm3-creative.com</p>
+                  <p className="font-medium hover:text-brand-blue dark:text-zinc-300 transition-colors cursor-pointer">{settings.email || FALLBACK_SETTINGS.email}</p>
                 </div>
               </div>
               <div className="flex items-center space-x-4">
@@ -103,7 +115,7 @@ export default function Contact() {
                 </div>
                 <div>
                   <p className="text-xs font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-widest">Location</p>
-                  <p className="font-medium text-gray-600 dark:text-zinc-400">Bosco, Manzini, The Kingdom of Eswatini</p>
+                  <p className="font-medium text-gray-600 dark:text-zinc-400">{settings.location || FALLBACK_SETTINGS.location}</p>
                 </div>
               </div>
             </div>

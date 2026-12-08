@@ -1,31 +1,43 @@
+import { useEffect, useState } from 'react';
 import Hero from '../components/Hero';
 import Clients from '../components/Clients';
 import { motion } from 'motion/react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getSiteSettings, getMediaAssets } from '../lib/content';
+import type { SiteSettings } from '../types/database';
+import { FALLBACK_SETTINGS, FALLBACK_ASSETS } from '../types/database';
 
 export default function HomePage() {
+  const [settings, setSettings] = useState<SiteSettings>(FALLBACK_SETTINGS);
+  const [assets, setAssets] = useState<Record<string, string>>(FALLBACK_ASSETS);
+
+  useEffect(() => {
+    getSiteSettings().then(setSettings);
+    getMediaAssets().then(setAssets);
+  }, []);
+
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
     >
       <Hero />
-      
+
       {/* Editorial Intro Section */}
       <section className="py-32 bg-white dark:bg-zinc-950 transition-colors duration-500">
         <div className="max-w-7xl mx-auto px-4">
           <div className="grid md:grid-cols-2 gap-24 items-start">
             <motion.div
-               initial={{ opacity: 0, scale: 0.9 }}
-               whileInView={{ opacity: 1, scale: 1 }}
-               viewport={{ once: true }}
-               className="relative aspect-[3/4] overflow-hidden rounded-3xl"
+              initial={{ opacity: 0, scale: 0.9 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              className="relative aspect-[3/4] overflow-hidden rounded-3xl"
             >
-              <img 
-                src="https://picsum.photos/seed/editorial-office/800/1200" 
-                alt="Minimalist workspace" 
+              <img
+                src={assets.editorial || FALLBACK_ASSETS.editorial}
+                alt="Minimalist workspace"
                 className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-1000"
                 referrerPolicy="no-referrer"
               />
@@ -36,25 +48,20 @@ export default function HomePage() {
               <div className="space-y-6">
                 <span className="text-xs font-bold uppercase tracking-widest text-gray-400 dark:text-zinc-600">— OUR PHILOSOPHY</span>
                 <h2 className="font-display text-5xl md:text-7xl font-bold dark:text-white leading-[1.1] tracking-tighter">
-                  WE DESIGN THE <br /> 
+                  WE DESIGN THE <br />
                   <span className="text-brand-blue italic underline decoration-1 underline-offset-8">FUTURE</span> OF <br />
                   YOUR BRAND.
                 </h2>
               </div>
-              
+
               <div className="prose prose-xl prose-zinc dark:prose-invert font-light leading-relaxed">
                 <p>
-                  Houndstooth Media Group represents the intersection of analytical precision and unbridled creativity. 
-                  We don't just manage digital presence; we engineer it.
-                </p>
-                <p>
-                  Our methodology is rooted in the belief that every brand has a unique pulse. 
-                  We find it, we amplify it, and we ensure it resonates across the global digital landscape.
+                  {settings.philosophy_body || FALLBACK_SETTINGS.philosophy_body}
                 </p>
               </div>
 
-              <Link 
-                to="/about" 
+              <Link
+                to="/about"
                 className="inline-flex items-center space-x-4 group text-xl font-bold dark:text-white"
               >
                 <span className="border-b-2 border-black dark:border-white group-hover:px-4 transition-all pb-1">Discover our ethos</span>
@@ -77,7 +84,7 @@ export default function HomePage() {
               { label: 'YEARS IN STUDIO', value: '10' },
               { label: 'COFFEE CONSUMED', value: '∞' },
             ].map((stat, i) => (
-              <motion.div 
+              <motion.div
                 key={stat.label}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}

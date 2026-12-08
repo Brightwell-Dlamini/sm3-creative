@@ -139,8 +139,8 @@ export default function AdminPage() {
             <p className="text-zinc-500 text-sm">Sign in to manage site content</p>
           </div>
           {authError && <p className="text-red-400 text-sm text-center">{authError}</p>}
-          <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)}\n            className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 outline-none focus:border-brand-blue" required autoComplete="email" />
-          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)}\n            className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 outline-none focus:border-brand-blue" required autoComplete="current-password" />
+          <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 outline-none focus:border-brand-blue" required autoComplete="email" />
+          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-4 outline-none focus:border-brand-blue" required autoComplete="current-password" />
           <button type="submit" className="w-full bg-brand-blue text-black font-bold py-4 rounded-xl">Sign In</button>
           <Link to="/" className="block text-center text-zinc-500 text-sm hover:text-white">← Back to site</Link>
         </form>
@@ -240,7 +240,7 @@ export default function AdminPage() {
                       setUploading(true);
                       const url = await uploadMedia(f, `media/${newMediaKey}-${Date.now()}`);
                       await upsertMediaAsset({ key: newMediaKey, url, title: newMediaKey, sort_order: media.length + 1 });
-                      setNewMediaKey(''); await loadAll(); flash(`Added media key "${newMediaKey}"`);
+                      setNewMediaKey(''); await loadAll(); flash('Media key added');
                     } catch (err: any) { flash(err.message || 'Failed', true); }
                     finally { setUploading(false); e.target.value = ''; }
                   }} />
@@ -325,7 +325,7 @@ export default function AdminPage() {
                   </div>
                 </form>
               )}
-              {projects.length === 0 && !dataLoading && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No projects yet. Click New Project or run seed.sql.</div>}
+              {projects.length === 0 && !dataLoading && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No projects yet.</div>}
               <div className="space-y-3">
                 {projects.map((p) => (
                   <div key={p.id} className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
@@ -375,7 +375,7 @@ export default function AdminPage() {
                   </div>
                 </form>
               )}
-              {services.length === 0 && !dataLoading && !editingService && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No services yet. Click New Service or run seed.sql.</div>}
+              {services.length === 0 && !dataLoading && !editingService && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No services yet.</div>}
               {services.map((svc) => (
                 <div key={svc.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-3">
                   <div className="flex items-start justify-between gap-4">

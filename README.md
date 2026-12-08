@@ -4,14 +4,29 @@ Official website for **SM3 Creative** — the creative entity transforming ideas
 
 Built with React, TypeScript, Vite, Tailwind CSS v4, Motion, and Supabase.
 
-## Features
+## Production readiness
 
-- Fully responsive marketing site with dark mode
-- Dynamic content powered by Supabase (projects, images, contact details, services, clients)
-- Admin panel at `/admin` with full CRUD + file uploads
-- Graceful fallbacks: the site continues to render with seeded content even if Supabase is offline
+| Area | Status |
+|------|--------|
+| Branding (SM3 Creative only) | Ready |
+| Supabase backend + seed | Ready (configure env) |
+| Admin CRUD + uploads | Ready at `/admin` |
+| SEO (meta, OG, Twitter, JSON-LD) | Ready |
+| Per-route titles & descriptions | Ready |
+| `robots.txt` + `sitemap.xml` | Ready |
+| SPA rewrites + security headers | Ready (`vercel.json`) |
+| Fallbacks if Supabase offline | Ready |
 
-## Quick Start
+**Before go-live checklist**
+
+1. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in the host environment (Vercel → Settings → Environment Variables).
+2. Confirm schema + seed ran in Supabase; create an Auth user for `/admin`.
+3. Replace picsum placeholder images via Admin → Media (or seed real URLs).
+4. Add a real `public/og-image.png` (1200×630) for social shares.
+5. Point the custom domain `sm3-creative.com` at Vercel and verify HTTPS.
+6. Submit `https://sm3-creative.com/sitemap.xml` in Google Search Console.
+
+## Quick start
 
 ```bash
 npm install
@@ -19,52 +34,44 @@ cp .env.example .env   # fill in Supabase keys
 npm run dev
 ```
 
-## Supabase Setup
+## Supabase setup
 
-1. Create a new Supabase project.
-2. In the SQL Editor, run in order:
-   - `supabase/schema.sql` (tables, RLS, storage bucket)
-   - `supabase/seed.sql` (current site content)
-3. Create an Auth user (Email/Password) in Authentication → Users. This account will sign in to `/admin`.
-4. Copy Project URL and anon key into `.env` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+1. Create a Supabase project.
+2. SQL Editor → run `supabase/schema.sql`, then `supabase/seed.sql`.
+3. Authentication → create an email/password user for Admin.
+4. Copy Project URL and anon key into `.env`.
 
-## Admin Panel (`/admin`)
-
-After signing in you can:
+## Admin (`/admin`)
 
 | Section | Capabilities |
 |---------|--------------|
-| **Contact & Settings** | Phone, email, location, WhatsApp, social links, logo, philosophy text |
-| **Media / Images** | Replace every site image (hero, about, case studies, logo) via upload |
-| **Projects** | Create, edit, delete, publish/unpublish, reorder, upload main image |
-| **Services** | Edit service card copy |
-| **Clients** | Add / rename / delete client names |
+| Contact & Settings | Phone, email, location, WhatsApp, socials, logo, philosophy |
+| Media / Images | Replace every site image via upload |
+| Projects | Full CRUD, publish, sort, image upload |
+| Services | Edit service card copy |
+| Clients | Add / rename / delete |
 
-All file uploads go to the Supabase Storage `media` bucket (public).
+## SEO
 
-## Branding
+- Canonical URLs and unique title/description per route
+- Open Graph + Twitter cards
+- JSON-LD Organization, LocalBusiness, WebSite
+- `robots.txt` (blocks `/admin`), `sitemap.xml`
+- Local geo meta for Eswatini / Manzini
 
-The company name is **SM3 Creative** / **SM3 - The Creative Entity** throughout the codebase. There are no remaining references to any other agency name.
+## Deploy (Vercel)
 
-## Project Structure
-
+```bash
+npx vercel --prod
 ```
-src/
-  components/     # UI sections (Hero, About, CaseStudies, Contact, …)
-  pages/          # Route pages + AdminPage
-  lib/            # Supabase client + content helpers
-  types/          # TypeScript interfaces + fallback data
-  constants/      # Legacy static assets (still used as fallbacks)
-supabase/
-  schema.sql      # Database schema, RLS, storage
-  seed.sql        # Seeds current website content
-```
+
+`vercel.json` already provides SPA fallback rewrites and security headers.
 
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server (port 3000) |
+| `npm run dev` | Development server (port 3000) |
 | `npm run build` | Production build |
 | `npm run preview` | Preview production build |
 | `npm run lint` | Type-check |

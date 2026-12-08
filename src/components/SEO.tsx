@@ -1,0 +1,111 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+
+const SITE = 'https://sm3-creative.com';
+const DEFAULT_IMAGE = `${SITE}/og-image.png`;
+
+interface PageSeo {
+  title: string;
+  description: string;
+  path: string;
+  noindex?: boolean;
+}
+
+const PAGES: Record<string, PageSeo> = {
+  '/': {
+    title: 'SM3 Creative | Digital Agency in Eswatini — Brand, Design & Strategy',
+    description:
+      "SM3 Creative is Eswatini's full-service digital agency. Brand identity, web design, social media, content and marketing strategy that turn ideas into digital supremacy.",
+    path: '/',
+  },
+  '/about': {
+    title: 'About SM3 Creative | Our Philosophy & Values',
+    description:
+      'When it is emotional and personalised, it gets results. Learn how SM3 Creative reduces spend, increases leads and grows revenue for brands across Eswatini.',
+    path: '/about',
+  },
+  '/services': {
+    title: 'Services | Social, Web, Content & Marketing Strategy — SM3 Creative',
+    description:
+      'Social media management, web design & development, content creation, marketing strategies and consulting from SM3 Creative in Eswatini.',
+    path: '/services',
+  },
+  '/projects': {
+    title: 'Projects & Case Studies | SM3 Creative Work',
+    description:
+      'Explore recent work from SM3 Creative: Oryx Restaurant, Eswatini Biggest Braai, The Gables, exhibition stands and more brand transformations.',
+    path: '/projects',
+  },
+  '/workflow': {
+    title: 'Creative Design Workflow | How SM3 Creative Works',
+    description:
+      'From client briefing to final artwork — the efficient creative design workflow SM3 Creative uses to deliver exceptional results.',
+    path: '/workflow',
+  },
+  '/contact': {
+    title: 'Contact SM3 Creative | Free Consultation in Eswatini',
+    description:
+      'Book a free consultation with SM3 Creative. Phone (+268) 7812 1769, email marketing@sm3-creative.com. Based in Bosco, Manzini, Eswatini.',
+    path: '/contact',
+  },
+  '/privacy': {
+    title: 'Privacy Policy | SM3 Creative',
+    description: 'Privacy policy for the SM3 Creative website and services.',
+    path: '/privacy',
+  },
+  '/admin': {
+    title: 'Admin | SM3 Creative',
+    description: 'Content management for SM3 Creative.',
+    path: '/admin',
+    noindex: true,
+  },
+};
+
+function setMeta(name: string, content: string, property = false) {
+  const attr = property ? 'property' : 'name';
+  let el = document.head.querySelector(`meta[${attr}="${name}"]`) as HTMLMetaElement | null;
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute(attr, name);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', content);
+}
+
+function setCanonical(url: string) {
+  let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  if (!link) {
+    link = document.createElement('link');
+    link.setAttribute('rel', 'canonical');
+    document.head.appendChild(link);
+  }
+  link.setAttribute('href', url);
+}
+
+/** Updates document title and meta tags on every route change. */
+export default function SEO() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const page = PAGES[pathname] || PAGES['/'];
+    const fullUrl = `${SITE}${page.path}`;
+
+    document.title = page.title;
+    setMeta('description', page.description);
+    setMeta('robots', page.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+
+    setMeta('og:title', page.title, true);
+    setMeta('og:description', page.description, true);
+    setMeta('og:url', fullUrl, true);
+    setMeta('og:image', DEFAULT_IMAGE, true);
+    setMeta('og:type', 'website', true);
+
+    setMeta('twitter:title', page.title);
+    setMeta('twitter:description', page.description);
+    setMeta('twitter:image', DEFAULT_IMAGE);
+
+    setCanonical(fullUrl);
+  }, [pathname]);
+
+  return null;
+}

@@ -17,6 +17,7 @@ import PrivacyPage from './pages/PrivacyPage';
 import AdminPage from './pages/AdminPage';
 import { AnimatePresence } from 'motion/react';
 import WhatsAppWidget from './components/WhatsAppWidget';
+import SEO from './components/SEO';
 
 // Scroll to top on route change
 function ScrollToTop() {
@@ -72,6 +73,7 @@ export default function App() {
   return (
     <Router>
       <ScrollToTop />
+      <SEO />
       <div className={`min-h-screen ${isDark ? 'dark' : ''} selection:bg-brand-blue selection:text-white transition-colors duration-300`}>
         <Routes>
           <Route path="/admin/*" element={<AdminPage />} />

@@ -1,10 +1,19 @@
 import { motion, useScroll, useTransform } from 'motion/react';
-import { useRef } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ASSETS } from '../constants/assets';
+import { getMediaAssets } from '../lib/content';
+import { FALLBACK_ASSETS } from '../types/database';
 
 export default function Hero() {
   const ref = useRef(null);
+  const [heroImage, setHeroImage] = useState(FALLBACK_ASSETS.hero);
+
+  useEffect(() => {
+    getMediaAssets().then((assets) => {
+      if (assets.hero) setHeroImage(assets.hero);
+    });
+  }, []);
+
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start start", "end start"]
@@ -16,13 +25,13 @@ export default function Hero() {
 
   return (
     <section ref={ref} className="relative h-screen flex items-center justify-center overflow-hidden bg-white dark:bg-zinc-950 transition-colors duration-500">
-      <motion.div 
+      <motion.div
         style={{ y, scale, opacity }}
         className="absolute inset-0 z-0"
       >
-        <img 
-          src={ASSETS.HERO_IMAGE} 
-          alt="Futuristic head silhouette with digital brain circuitry" 
+        <img
+          src={heroImage}
+          alt="Futuristic head silhouette with digital brain circuitry"
           className="w-full h-full object-cover opacity-60 dark:opacity-40"
           referrerPolicy="no-referrer"
         />
@@ -39,9 +48,9 @@ export default function Hero() {
             2026 EDITION
           </span>
           <h1 className="font-display text-5xl md:text-9xl font-bold text-gray-900 dark:text-white mb-6 leading-[0.85] tracking-tighter transition-all">
-            TALENT <br /> 
-            <motion.span 
-              animate={{ 
+            TALENT <br />
+            <motion.span
+              animate={{
                 backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
               }}
               transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
@@ -66,7 +75,7 @@ export default function Hero() {
         </motion.div>
       </div>
 
-      <motion.div 
+      <motion.div
         animate={{ y: [0, 10, 0] }}
         transition={{ duration: 2, repeat: Infinity }}
         className="absolute bottom-10 left-1/2 -translate-x-1/2 z-10"

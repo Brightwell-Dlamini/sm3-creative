@@ -74,20 +74,24 @@ export async function getProjects(includeUnpublished = false): Promise<Project[]
   return data as Project[];
 }
 
-export async function getServices(): Promise<Service[]> {
+export async function getServices(includeUnpublished = false): Promise<Service[]> {
   if (!isSupabaseConfigured || !supabase) return [];
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('services')
     .select('*')
-    .eq('is_published', true)
     .order('sort_order', { ascending: true });
 
+  if (!includeUnpublished) {
+    query = query.eq('is_published', true);
+  }
+
+  const { data, error } = await query;
   if (error || !data) return [];
   return data as Service[];
 }
 
-export async function getClients(): Promise<Client[]> {
+export async function getClients(includeUnpublished = false): Promise<Client[]> {
   if (!isSupabaseConfigured || !supabase) {
     return [
       'Kingdom of Eswatini', 'SPAR', 'MTN', 'TotalEnergies', 'Mugg & Bean', 'Galp',
@@ -101,12 +105,16 @@ export async function getClients(): Promise<Client[]> {
     }));
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('clients')
     .select('*')
-    .eq('is_published', true)
     .order('sort_order', { ascending: true });
 
+  if (!includeUnpublished) {
+    query = query.eq('is_published', true);
+  }
+
+  const { data, error } = await query;
   if (error || !data) return [];
   return data as Client[];
 }
@@ -115,12 +123,13 @@ export async function getClients(): Promise<Client[]> {
 
 export async function updateSiteSettings(payload: Partial<SiteSettings>) {
   if (!supabase) throw new Error('Supabase not configured');
+  const { id: _id, updated_at: _u, ...safe } = payload as SiteSettings & { id?: string };
   const { data: existing } = await supabase.from('site_settings').select('id').limit(1).maybeSingle();
   if (existing?.id) {
-    const { error } = await supabase.from('site_settings').update(payload).eq('id', existing.id);
+    const { error } = await supabase.from('site_settings').update(safe).eq('id', existing.id);
     if (error) throw error;
   } else {
-    const { error } = await supabase.from('site_settings').insert(payload);
+    const { error } = await supabase.from('site_settings').insert(safe);
     if (error) throw error;
   }
 }

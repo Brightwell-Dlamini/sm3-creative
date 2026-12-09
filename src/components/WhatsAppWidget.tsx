@@ -1,9 +1,19 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MessageCircle, X } from 'lucide-react';
+import { getSiteSettings } from '../lib/content';
 
 export default function WhatsAppWidget() {
   const [isOpen, setIsOpen] = useState(true);
+  const [whatsapp, setWhatsapp] = useState('26878121769');
+
+  useEffect(() => {
+    getSiteSettings().then((s) => {
+      if (s.whatsapp_number) setWhatsapp(s.whatsapp_number.replace(/\D/g, ''));
+    });
+  }, []);
+
+  const href = `https://wa.me/${whatsapp}`;
 
   return (
     <div className="fixed bottom-6 right-6 z-[60] flex flex-col items-end">
@@ -16,7 +26,7 @@ export default function WhatsAppWidget() {
             className="mb-4 max-w-[320px]"
           >
             <div className="bg-[#1C1C1E] text-white p-6 rounded-[2rem] shadow-2xl relative border border-white/5">
-              <button 
+              <button
                 onClick={() => setIsOpen(false)}
                 className="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors"
               >
@@ -28,7 +38,7 @@ export default function WhatsAppWidget() {
                   <MessageCircle className="w-6 h-6" />
                 </div>
                 <div>
-                  <p className="font-bold text-sm">Hi there! 👋</p>
+                  <p className="font-bold text-sm">Hi there!</p>
                   <p className="text-[10px] text-gray-400 uppercase tracking-widest">Support Team</p>
                 </div>
               </div>
@@ -37,9 +47,9 @@ export default function WhatsAppWidget() {
                 Need help? Chat with us on WhatsApp for quick support with orders and quotes.
               </p>
 
-              <a 
-                href="https://wa.me/26878121769" 
-                target="_blank" 
+              <a
+                href={href}
+                target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center space-x-2 bg-[#00E5FF] hover:bg-[#00D4EB] text-black py-4 px-6 rounded-2xl font-bold transition-all w-full group"
               >

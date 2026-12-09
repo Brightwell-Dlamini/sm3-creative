@@ -4,7 +4,6 @@ import {
   getSiteSettings, getProjects, getMediaAssetList, getServices, getClients,
   updateSiteSettings, upsertMediaAsset, createProject, updateProject, deleteProject,
   createService, updateService, deleteService, createClient, updateClient, deleteClient,
-  checkDatabaseHealth,
 } from '../lib/content';
 import type { SiteSettings, Project, MediaAsset, Service, Client } from '../types/database';
 import { FALLBACK_SETTINGS } from '../types/database';
@@ -47,9 +46,6 @@ export default function AdminPage() {
   const [editingService, setEditingService] = useState<Partial<Service> | null>(null);
   const [newMediaKey, setNewMediaKey] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [dbHealth, setDbHealth] = useState<{
-    configured: boolean; tablesReachable: boolean; seeded: boolean; message: string; details: string[];
-  } | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) { setLoading(false); return; }
@@ -63,17 +59,10 @@ export default function AdminPage() {
   async function loadAll() {
     setDataLoading(true);
     try {
-      const health = await checkDatabaseHealth();
-      setDbHealth(health);
-
       const [s, p, m, svc, c] = await Promise.all([
         getSiteSettings(), getProjects(true), getMediaAssetList(), getServices(true), getClients(true),
       ]);
       setSettings(s); setProjects(p); setMedia(m); setServices(svc); setClients(c);
-
-      if (!health.seeded && health.tablesReachable) {
-        flash('Database is empty — run supabase/seed.sql in the Supabase SQL editor.', true);
-      }
     } catch (err: any) {
       flash(err?.message || 'Failed to load data', true);
     } finally {
@@ -202,28 +191,6 @@ export default function AdminPage() {
         <main className="flex-1 p-4 md:p-8 overflow-y-auto">
           {message && (
             <div className={`mb-6 px-4 py-3 rounded-xl text-sm border ${messageIsError ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-brand-green/10 border-brand-green/30 text-brand-green'}`}>{message}</div>
-          )}
-
-          {dbHealth && (
-            <div className={`mb-6 px-4 py-3 rounded-xl text-sm border ${
-              dbHealth.seeded
-                ? 'bg-brand-green/10 border-brand-green/30 text-brand-green'
-                : dbHealth.tablesReachable
-                  ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
-                  : 'bg-red-500/10 border-red-500/30 text-red-400'
-            }`}>
-              <p className="font-bold">{dbHealth.message}</p>
-              {dbHealth.details.length > 0 && (
-                <ul className="mt-2 text-xs opacity-80 space-y-0.5">
-                  {dbHealth.details.map((d) => <li key={d}>• {d}</li>)}
-                </ul>
-              )}
-              {!dbHealth.seeded && dbHealth.tablesReachable && (
-                <p className="mt-2 text-xs">
-                  Open Supabase → SQL Editor → paste and run <code className="text-white">supabase/seed.sql</code>, then refresh this page.
-                </p>
-              )}
-            </div>
           )}
 
           {dataLoading && !message && (

@@ -1,33 +1,84 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-
-export const isSupabaseConfigured =
-  Boolean(supabaseUrl && supabaseAnonKey && supabaseUrl.startsWith('http'));
-
-let client: SupabaseClient | null = null;
-
-if (isSupabaseConfigured) {
-  client = createClient(supabaseUrl!, supabaseAnonKey!);
+declare global {
+  interface Window {
+    __SM3_ENV__?: {
+      VITE_SUPABASE_URL?: string;
+      VITE_SUPABASE_ANON_KEY?: string;
+    };
+  }
 }
 
-export const supabase = client;
+/** Read env from runtime inject (Hostinger) first, then Vite build-time. */
+function readEnv(key: 'VITE_SUPABASE_URL' | 'VITE_SUPABASE_ANON_KEY'): string | undefined {
+  try {
+    const fromWindow = typeof window !== 'undefined' ? window.__SM3_ENV__?.[key] : undefined;
+    if (fromWindow && String(fromWindow).trim()) return String(fromWindow).trim();
+  } catch {
+    /* ignore */
+  }
+  const fromVite = import.meta.env[key] as string | undefined;
+  if (fromVite && String(fromVite).trim()) return String(fromVite).trim();
+  return undefined;
+}
+
+export function getSupabaseUrl(): string | undefined {
+  return readEnv('VITE_SUPABASE_URL');
+}
+
+export function getSupabaseAnonKey(): string | undefined {
+  return readEnv('VITE_SUPABASE_ANON_KEY');
+}
+
+export function isSupabaseConfigured(): boolean {
+  const url = getSupabaseUrl();
+  const key = getSupabaseAnonKey();
+  return Boolean(url && key && url.startsWith('http'));
+}
+
+let client: SupabaseClient | null = null;
+let clientKey: string | null = null;
+
+/** Lazy client so runtime /env.js can load before first query. */
+export function getSupabase(): SupabaseClient | null {
+  if (!isSupabaseConfigured()) {
+    client = null;
+    clientKey = null;
+    return null;
+  }
+
+  const url = getSupabaseUrl()!;
+  const key = getSupabaseAnonKey()!;
+  const stamp = `${url}::${key.slice(0, 12)}`;
+
+  if (!client || clientKey !== stamp) {
+    client = createClient(url, key);
+    clientKey = stamp;
+    if (typeof console !== 'undefined') {
+      console.info('[SM3] Supabase client ready', url.replace(/https?:\/\//, '').split('.')[0] + '.…');
+    }
+  }
+  return client;
+}
+
+/** @deprecated use getSupabase() — kept for older imports */
+export const supabase = null as unknown as SupabaseClient | null;
 
 /** Upload a file to the public media bucket. Returns the public URL. */
 export async function uploadMedia(file: File, path?: string): Promise<string> {
-  if (!supabase) throw new Error('Supabase is not configured');
+  const sb = getSupabase();
+  if (!sb) throw new Error('Supabase is not configured');
 
   const ext = file.name.split('.').pop() || 'bin';
   const filePath = path || `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-  const { error } = await supabase.storage.from('media').upload(filePath, file, {
+  const { error } = await sb.storage.from('media').upload(filePath, file, {
     cacheControl: '3600',
     upsert: true,
   });
 
   if (error) throw error;
 
-  const { data } = supabase.storage.from('media').getPublicUrl(filePath);
+  const { data } = sb.storage.from('media').getPublicUrl(filePath);
   return data.publicUrl;
 }

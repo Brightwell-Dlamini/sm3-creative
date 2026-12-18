@@ -1,12 +1,14 @@
 /**
  * Production server for Hostinger (and similar Node hosts).
- * Serves the Vite build from ./dist and falls back to index.html for SPA routes.
+ * - Serves Vite build from ./dist
+ * - Injects Supabase env at /env.js from process.env (runtime)
+ * - SPA fallback to index.html
  *
- * Hostinger panel settings:
- *   Entry file / Application root: server.js
+ * Hostinger panel:
+ *   Entry file: server.js
  *   Build command: npm run build
  *   Start command: npm start
- *   Node version: 20 (or 18+)
+ *   Env: VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (or SUPABASE_URL / SUPABASE_ANON_KEY)
  */
 import express from 'express';
 import path from 'path';
@@ -27,7 +29,28 @@ if (!fs.existsSync(path.join(dist, 'index.html'))) {
 
 const app = express();
 
-// Security / cache headers (lightweight)
+function envPayload() {
+  const url =
+    process.env.VITE_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    '';
+  const key =
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    '';
+  return { VITE_SUPABASE_URL: url, VITE_SUPABASE_ANON_KEY: key };
+}
+
+// Runtime env for the browser (must load before the app bundle)
+app.get('/env.js', (_req, res) => {
+  const payload = envPayload();
+  res.type('application/javascript');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(
+    `window.__SM3_ENV__=${JSON.stringify(payload)};`
+  );
+});
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -35,7 +58,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Hashed assets — long cache
 app.use(
   '/assets',
   express.static(path.join(dist, 'assets'), {
@@ -44,7 +66,6 @@ app.use(
   })
 );
 
-// Everything else in dist (favicon, robots, sitemap, etc.)
 app.use(
   express.static(dist, {
     maxAge: '1h',
@@ -52,11 +73,14 @@ app.use(
   })
 );
 
-// SPA fallback — never send index.html for real files that 404'd above
 app.get('*', (req, res) => {
   res.sendFile(path.join(dist, 'index.html'));
 });
 
 app.listen(port, '0.0.0.0', () => {
+  const e = envPayload();
   console.log(`[SM3] listening on http://0.0.0.0:${port}`);
+  console.log(
+    `[SM3] Supabase URL set: ${Boolean(e.VITE_SUPABASE_URL)} | anon key set: ${Boolean(e.VITE_SUPABASE_ANON_KEY)}`
+  );
 });

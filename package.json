@@ -4,10 +4,15 @@
   "version": "1.0.0",
   "description": "SM3 Creative — digital agency website for Eswatini",
   "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "node server.js",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },

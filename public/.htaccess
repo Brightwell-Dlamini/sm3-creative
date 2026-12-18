@@ -1,0 +1,21 @@
+# Apache SPA fallback (static hosting / public_html)
+# Copy dist/* into public_html so this file lands at the site root.
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Keep real files and directories
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+
+  # SPA: everything else → index.html
+  RewriteRule ^ index.html [L]
+</IfModule>
+
+# Optional security headers
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 
 const SITE = 'https://sm3-creative.com';
 const DEFAULT_IMAGE = `${SITE}/og-image.png`;
+const LOGO = `${SITE}/favicon.ico`;
 
 interface PageSeo {
   title: string;
@@ -63,37 +64,37 @@ const PAGES: Record<string, PageSeo> = {
 
 function setMeta(name: string, content: string, property = false) {
   const attr = property ? 'property' : 'name';
-  let el = document.head.querySelector(`meta[${attr}="${name}"]`) as HTMLMetaElement | null;
+  let el = document.querySelector(`meta[${attr}="${name}"]`) as HTMLMetaElement | null;
   if (!el) {
     el = document.createElement('meta');
     el.setAttribute(attr, name);
     document.head.appendChild(el);
   }
-  el.setAttribute('content', content);
+  el.content = content;
 }
 
 function setCanonical(url: string) {
-  let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+  let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
   if (!link) {
     link = document.createElement('link');
-    link.setAttribute('rel', 'canonical');
+    link.rel = 'canonical';
     document.head.appendChild(link);
   }
-  link.setAttribute('href', url);
+  link.href = url;
 }
 
 function setJsonLd(id: string, data: object) {
-  let el = document.getElementById(id) as HTMLScriptElement | null;
-  if (!el) {
-    el = document.createElement('script');
-    el.id = id;
-    el.type = 'application/ld+json';
-    document.head.appendChild(el);
+  let script = document.getElementById(id) as HTMLScriptElement | null;
+  if (!script) {
+    script = document.createElement('script');
+    script.id = id;
+    script.type = 'application/ld+json';
+    document.head.appendChild(script);
   }
-  el.textContent = JSON.stringify(data);
+  script.textContent = JSON.stringify(data);
 }
 
-/** Updates document title and meta tags on every route change. */
+/** Updates document head SEO tags on every route change. */
 export default function SEO() {
   const { pathname } = useLocation();
 
@@ -109,6 +110,9 @@ export default function SEO() {
         ? 'noindex, nofollow'
         : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
     );
+    setMeta('author', 'SM3 Creative');
+    setMeta('geo.region', 'SZ-H');
+    setMeta('geo.placename', 'Manzini, Eswatini');
 
     setMeta('og:title', page.title, true);
     setMeta('og:description', page.description, true);
@@ -116,6 +120,7 @@ export default function SEO() {
     setMeta('og:image', DEFAULT_IMAGE, true);
     setMeta('og:image:width', '1200', true);
     setMeta('og:image:height', '630', true);
+    setMeta('og:image:alt', 'SM3 Creative — Digital Agency in Eswatini', true);
     setMeta('og:type', 'website', true);
     setMeta('og:site_name', 'SM3 Creative', true);
     setMeta('og:locale', 'en_SZ', true);
@@ -124,8 +129,21 @@ export default function SEO() {
     setMeta('twitter:title', page.title);
     setMeta('twitter:description', page.description);
     setMeta('twitter:image', DEFAULT_IMAGE);
+    setMeta('twitter:image:alt', 'SM3 Creative — Digital Agency in Eswatini');
 
     setCanonical(fullUrl);
+
+    setJsonLd('sm3-webpage', {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      '@id': `${fullUrl}#webpage`,
+      url: fullUrl,
+      name: page.title,
+      description: page.description,
+      isPartOf: { '@id': `${SITE}/#website` },
+      about: { '@id': `${SITE}/#organization` },
+      inLanguage: 'en',
+    });
 
     if (page.path !== '/' && !page.noindex) {
       setJsonLd('sm3-breadcrumb', {
@@ -137,8 +155,7 @@ export default function SEO() {
         ],
       });
     } else {
-      const existing = document.getElementById('sm3-breadcrumb');
-      if (existing) existing.remove();
+      document.getElementById('sm3-breadcrumb')?.remove();
     }
 
     if (pathname === '/services') {
@@ -159,14 +176,36 @@ export default function SEO() {
           item: {
             '@type': 'Service',
             name,
-            provider: { '@type': 'Organization', name: 'SM3 Creative', url: SITE },
+            provider: { '@type': 'Organization', name: 'SM3 Creative', url: SITE, logo: LOGO },
             areaServed: { '@type': 'Country', name: 'Eswatini' },
           },
         })),
       });
     } else {
-      const existing = document.getElementById('sm3-services');
-      if (existing) existing.remove();
+      document.getElementById('sm3-services')?.remove();
+    }
+
+    if (pathname === '/contact') {
+      setJsonLd('sm3-contact', {
+        '@context': 'https://schema.org',
+        '@type': 'ContactPage',
+        name: page.title,
+        url: fullUrl,
+        mainEntity: {
+          '@type': 'Organization',
+          name: 'SM3 Creative',
+          telephone: '+268-7812-1769',
+          email: 'marketing@sm3-creative.com',
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: 'Bosco',
+            addressLocality: 'Manzini',
+            addressCountry: 'SZ',
+          },
+        },
+      });
+    } else {
+      document.getElementById('sm3-contact')?.remove();
     }
   }, [pathname]);
 

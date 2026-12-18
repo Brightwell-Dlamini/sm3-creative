@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { Share2, Zap, Layout, Code, Wand2, type LucideIcon } from 'lucide-react';
+import { Share2, Zap, Layout, Code, Wand2, LucideIcon } from 'lucide-react';
 import { getServices } from '../lib/content';
 import type { Service } from '../types/database';
 
@@ -12,6 +12,11 @@ const ICON_MAP: Record<string, LucideIcon> = {
   Wand2,
 };
 
+function ServiceIcon({ name }: { name: string }) {
+  const Icon = ICON_MAP[name] || Share2;
+  return <Icon className="w-6 h-6" />;
+}
+
 export default function Services() {
   const [services, setServices] = useState<Service[]>([]);
 
@@ -20,18 +25,17 @@ export default function Services() {
   }, []);
 
   return (
-    <section id="services" className="py-24 bg-gray-50 dark:bg-zinc-950 transition-colors duration-300">
+    <section className="py-24 bg-gray-50 dark:bg-zinc-950 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4">
-        <div className="mb-20 text-center max-w-4xl mx-auto">
+        <div className="text-center mb-20">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="space-y-6"
           >
-            <span className="text-xs font-bold uppercase tracking-[0.3em] text-brand-blue">Our Capabilities</span>
-            <h2 className="font-display text-4xl md:text-6xl font-bold dark:text-white leading-tight">
-              Visibility. Credibility. <br />
+            <h2 className="font-display text-5xl md:text-7xl font-bold mb-8 dark:text-white tracking-tighter">
+              Create Visibility. <br />
+              Build Credibility. <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-brand-green">
                 Prosperity.
               </span>
@@ -45,36 +49,33 @@ export default function Services() {
         </div>
 
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {services.map((service, i) => {
-            const Icon = ICON_MAP[service.icon_name] || Share2;
-            return (
-              <motion.div
-                key={service.id}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="bg-white dark:bg-zinc-900 p-10 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-zinc-800 hover:shadow-2xl transition-all duration-500 group relative overflow-hidden flex flex-col h-full"
-              >
-                <div className="flex-1">
-                  <div className={`w-14 h-14 ${service.color || 'bg-brand-blue'} rounded-2xl flex items-center justify-center text-white mb-8 group-hover:rotate-6 transition-transform`}>
-                    <Icon className="w-6 h-6" />
-                  </div>
-                  <h3 className="font-display text-2xl font-bold mb-2 dark:text-white">{service.title}</h3>
-                  <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-[0.2em] mb-6">{service.subtitle}</p>
-                  <p className="text-gray-500 dark:text-zinc-400 leading-relaxed mb-8">{service.description}</p>
+          {services.map((service, i) => (
+            <motion.div
+              key={service.id}
+              initial={{ opacity: 0, y: 30 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1 }}
+              className="bg-white dark:bg-zinc-900 p-10 rounded-[2.5rem] shadow-sm border border-gray-100 dark:border-zinc-800 hover:shadow-2xl transition-all duration-500 group relative overflow-hidden flex flex-col h-full"
+            >
+              <div className="flex-1">
+                <div className={`w-14 h-14 ${service.color || 'bg-brand-blue'} rounded-2xl flex items-center justify-center text-white mb-8 group-hover:rotate-6 transition-transform`}>
+                  <ServiceIcon name={service.icon_name || 'Share2'} />
                 </div>
-
-                <button className="mt-auto pt-6 border-t border-gray-100 dark:border-zinc-800 text-[10px] font-bold text-brand-blue uppercase tracking-widest hover:translate-x-2 transition-transform inline-flex items-center space-x-2 text-left">
-                  <span>{service.cta}</span>
-                </button>
-
-                <div className={`absolute top-0 right-0 w-24 h-24 ${service.color || 'bg-brand-blue'} opacity-0 group-hover:opacity-5 blur-[80px] transition-opacity`} />
-              </motion.div>
-            );
-          })}
+                <h3 className="font-display text-2xl font-bold mb-2 dark:text-white">{service.title}</h3>
+                <p className="text-[10px] font-bold text-gray-400 dark:text-zinc-500 uppercase tracking-[0.2em] mb-6">{service.subtitle}</p>
+                <p className="text-gray-500 dark:text-zinc-400 leading-relaxed mb-8">{service.description}</p>
+              </div>
+              
+              <button className="mt-auto pt-6 border-t border-gray-100 dark:border-zinc-800 text-[10px] font-bold text-brand-blue uppercase tracking-widest hover:translate-x-2 transition-transform inline-flex items-center space-x-2 text-left">
+                <span>{service.cta}</span>
+              </button>
+              
+              <div className={`absolute top-0 right-0 w-24 h-24 ${service.color || 'bg-brand-blue'} opacity-0 group-hover:opacity-5 blur-[80px] transition-opacity`} />
+            </motion.div>
+          ))}
         </div>
-
+        
         <div className="mt-20 text-center">
            <p className="font-display text-2xl font-bold dark:text-white italic">
              Let us help you create visibility, build credibility and increase prosperity.

@@ -1,5 +1,5 @@
 import { useEffect, useState, FormEvent } from 'react';
-import { supabase, isSupabaseConfigured, uploadMedia } from '../lib/supabase';
+import { getSupabase, isSupabaseConfigured, uploadMedia } from '../lib/supabase';
 import {
   getSiteSettings, getProjects, getMediaAssetList, getServices, getClients,
   updateSiteSettings, upsertMediaAsset, createProject, updateProject, deleteProject,
@@ -48,9 +48,9 @@ export default function AdminPage() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) { setLoading(false); return; }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    if (!isSupabaseConfigured() || !getSupabase()) { setLoading(false); return; }
+    getSupabase()!.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
+    const { data: { subscription } } = getSupabase()!.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => subscription.unsubscribe();
   }, []);
 
@@ -72,14 +72,14 @@ export default function AdminPage() {
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
-    if (!supabase) return;
+    if (!getSupabase()) return;
     setAuthError('');
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await getSupabase()!.auth.signInWithPassword({ email, password });
     if (error) setAuthError(error.message);
   }
 
   async function handleLogout() {
-    if (supabase) await supabase.auth.signOut();
+    if (getSupabase()) await getSupabase()!.auth.signOut();
   }
 
   function flash(msg: string, isError = false) {
@@ -104,7 +104,7 @@ export default function AdminPage() {
     setTab(t); setSidebarOpen(false); setEditingProject(null); setEditingService(null);
   }
 
-  if (!isSupabaseConfigured) {
+  if (!isSupabaseConfigured()) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-zinc-950 text-white p-8">
         <div className="max-w-lg text-center space-y-6">
@@ -200,6 +200,7 @@ export default function AdminPage() {
           {tab === 'settings' && (
             <div className="max-w-2xl space-y-8">
               <h2 className="font-display text-2xl font-bold">Contact & Site Settings</h2>
+              <p className="text-zinc-500 text-sm">Manage contact details and site-wide settings. Full CRUD for projects, services, clients and media is available in the other tabs.</p>
               <form onSubmit={async (e) => { e.preventDefault(); try { await updateSiteSettings(settings); flash('Settings saved'); await loadAll(); } catch (err: any) { flash(err.message || 'Save failed', true); } }} className="space-y-6">
                 {([['company_name','Company Name'],['tagline','Tagline'],['phone_primary','Primary Phone'],['phone_secondary','Secondary Phone'],['email','Email'],['location','Location'],['whatsapp_number','WhatsApp Number (digits only)'],['instagram_url','Instagram URL'],['facebook_url','Facebook URL'],['linkedin_url','LinkedIn URL'],['philosophy_title','Philosophy Title']] as const).map(([key, label]) => (
                   <div key={key}>
@@ -229,6 +230,7 @@ export default function AdminPage() {
           {tab === 'media' && (
             <div className="space-y-8">
               <h2 className="font-display text-2xl font-bold">Media Assets</h2>
+              <p className="text-zinc-500 text-sm">Site-wide images (hero, about, etc). Project images are managed under Projects.</p>
               <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
                 <input placeholder="New key (e.g. hero)" className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3 text-sm outline-none focus:border-brand-blue" value={newMediaKey} onChange={(e) => setNewMediaKey(e.target.value.replace(/\s+/g, '_').toLowerCase())} />
                 <label className={`px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shrink-0 ${newMediaKey ? 'bg-brand-blue text-black cursor-pointer' : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'}`}>
@@ -280,7 +282,7 @@ export default function AdminPage() {
           {tab === 'projects' && (
             <div className="space-y-8">
               <div className="flex items-center justify-between gap-4">
-                <h2 className="font-display text-2xl font-bold">Projects</h2>
+                <h2 className="font-display text-2xl font-bold">Projects ({projects.length})</h2>
                 <button onClick={() => setEditingProject({ ...EMPTY_PROJECT, sort_order: projects.length + 1 })} className="flex items-center gap-2 px-4 py-2 bg-brand-blue text-black font-bold rounded-xl text-sm"><Plus className="w-4 h-4" /> New Project</button>
               </div>
               {editingProject && (
@@ -302,35 +304,32 @@ export default function AdminPage() {
                   </div>
                   <textarea placeholder="Short description" rows={2} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingProject.description || ''} onChange={(e) => setEditingProject({ ...editingProject, description: e.target.value })} />
                   <textarea placeholder="Detailed info" rows={4} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingProject.detailed_info || ''} onChange={(e) => setEditingProject({ ...editingProject, detailed_info: e.target.value })} />
-                  <input placeholder="Services (comma separated)" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={(editingProject.services || []).join(', ')} onChange={(e) => setEditingProject({ ...editingProject, services: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
-                  <div className="flex flex-col sm:flex-row gap-3">
-                    <input placeholder="Main image URL" className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingProject.main_image_url || ''} onChange={(e) => setEditingProject({ ...editingProject, main_image_url: e.target.value })} />
-                    <label className="px-4 py-3 bg-zinc-800 rounded-xl cursor-pointer hover:bg-zinc-700 flex items-center justify-center gap-2 text-sm shrink-0">
+                  <input placeholder="Services (comma-separated)" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={(editingProject.services || []).join(', ')} onChange={(e) => setEditingProject({ ...editingProject, services: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })} />
+                  <div className="flex flex-col sm:flex-row gap-3 items-start">
+                    <input placeholder="Main image URL" className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3 w-full" value={editingProject.main_image_url || ''} onChange={(e) => setEditingProject({ ...editingProject, main_image_url: e.target.value })} />
+                    <label className="px-4 py-3 bg-zinc-800 rounded-xl cursor-pointer text-sm flex items-center gap-2 shrink-0">
                       <Upload className="w-4 h-4" /> Upload
-                      <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, (url) => setEditingProject({ ...editingProject, main_image_url: url }), `projects/${Date.now()}-${f.name}`); e.target.value = ''; }} />
+                      <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, (url) => setEditingProject({ ...editingProject, main_image_url: url }), `projects/${Date.now()}`); e.target.value = ''; }} />
                     </label>
                   </div>
-                  <div className="flex flex-wrap items-center gap-4">
-                    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingProject.is_published ?? true} onChange={(e) => setEditingProject({ ...editingProject, is_published: e.target.checked })} /> Published</label>
-                    <label className="flex items-center gap-2 text-sm">Sort <input type="number" className="w-20 bg-zinc-800 border border-zinc-700 rounded-xl p-2" value={editingProject.sort_order ?? 0} onChange={(e) => setEditingProject({ ...editingProject, sort_order: Number(e.target.value) })} /></label>
-                  </div>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingProject.is_published !== false} onChange={(e) => setEditingProject({ ...editingProject, is_published: e.target.checked })} /> Published (visible on site)</label>
                   <div className="flex gap-3">
-                    <button type="submit" className="px-6 py-2 bg-brand-blue text-black font-bold rounded-xl">Save</button>
-                    <button type="button" onClick={() => setEditingProject(null)} className="px-6 py-2 bg-zinc-800 rounded-xl">Cancel</button>
+                    <button type="submit" className="px-6 py-3 bg-brand-blue text-black font-bold rounded-xl">Save</button>
+                    <button type="button" onClick={() => setEditingProject(null)} className="px-6 py-3 bg-zinc-800 rounded-xl">Cancel</button>
                   </div>
                 </form>
               )}
-              {projects.length === 0 && !dataLoading && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No projects in database. Run seed.sql or click New Project.</div>}
               <div className="space-y-3">
                 {projects.map((p) => (
-                  <div key={p.id} className="flex items-center gap-4 bg-zinc-900 border border-zinc-800 rounded-2xl p-4">
-                    {p.main_image_url ? <img src={p.main_image_url} alt="" className="w-16 h-16 object-cover rounded-xl shrink-0" /> : <div className="w-16 h-16 bg-zinc-800 rounded-xl shrink-0" />}
-                    <div className="flex-1 min-w-0">
+                  <div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                    <div className="min-w-0">
                       <p className="font-bold truncate">{p.title}</p>
-                      <p className="text-xs text-zinc-500">{p.client} · {p.project_date} · {p.is_published ? 'Published' : 'Draft'}</p>
+                      <p className="text-xs text-zinc-500">{p.is_published ? 'Published' : 'Draft'} · {p.client || 'No client'}</p>
                     </div>
-                    <button onClick={() => setEditingProject(p)} className="px-3 py-2 text-sm bg-zinc-800 rounded-lg hover:bg-zinc-700">Edit</button>
-                    <button onClick={async () => { if (!confirm(`Delete "${p.title}"?`)) return; try { await deleteProject(p.id); await loadAll(); flash('Project deleted'); } catch (err: any) { flash(err.message, true); } }} className="p-2 text-red-400 hover:bg-red-400/10 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                    <div className="flex gap-2 shrink-0">
+                      <button onClick={() => setEditingProject(p)} className="px-3 py-2 bg-zinc-800 rounded-lg text-sm">Edit</button>
+                      <button onClick={async () => { if (!confirm('Delete?')) return; try { await deleteProject(p.id); await loadAll(); flash('Deleted'); } catch (err: any) { flash(err.message, true); } }} className="px-3 py-2 bg-red-500/10 text-red-400 rounded-lg text-sm"><Trash2 className="w-4 h-4" /></button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -338,9 +337,9 @@ export default function AdminPage() {
           )}
 
           {tab === 'services' && (
-            <div className="space-y-6">
+            <div className="space-y-8">
               <div className="flex items-center justify-between gap-4">
-                <h2 className="font-display text-2xl font-bold">Services</h2>
+                <h2 className="font-display text-2xl font-bold">Services ({services.length})</h2>
                 <button onClick={() => setEditingService({ ...EMPTY_SERVICE, sort_order: services.length + 1 })} className="flex items-center gap-2 px-4 py-2 bg-brand-blue text-black font-bold rounded-xl text-sm"><Plus className="w-4 h-4" /> New Service</button>
               </div>
               {editingService && (
@@ -353,52 +352,59 @@ export default function AdminPage() {
                     setEditingService(null); await loadAll(); flash('Service saved');
                   } catch (err: any) { flash(err.message || 'Save failed', true); }
                 }} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-4">
-                  <h3 className="font-bold">{editingService.id ? 'Edit Service' : 'New Service'}</h3>
-                  <input placeholder="Title *" required className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3 font-bold" value={editingService.title || ''} onChange={(e) => setEditingService({ ...editingService, title: e.target.value })} />
+                  <input placeholder="Title *" required className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.title || ''} onChange={(e) => setEditingService({ ...editingService, title: e.target.value })} />
                   <input placeholder="Subtitle" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.subtitle || ''} onChange={(e) => setEditingService({ ...editingService, subtitle: e.target.value })} />
                   <textarea placeholder="Description" rows={3} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.description || ''} onChange={(e) => setEditingService({ ...editingService, description: e.target.value })} />
-                  <input placeholder="CTA" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.cta || ''} onChange={(e) => setEditingService({ ...editingService, cta: e.target.value })} />
+                  <input placeholder="CTA text" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.cta || ''} onChange={(e) => setEditingService({ ...editingService, cta: e.target.value })} />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="Color class (e.g. bg-brand-blue)" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.color || ''} onChange={(e) => setEditingService({ ...editingService, color: e.target.value })} />
+                    <input placeholder="Icon name (Share2, Code, Layout, Zap, Wand2)" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.icon_name || ''} onChange={(e) => setEditingService({ ...editingService, icon_name: e.target.value })} />
+                  </div>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingService.is_published !== false} onChange={(e) => setEditingService({ ...editingService, is_published: e.target.checked })} /> Published</label>
                   <div className="flex gap-3">
-                    <button type="submit" className="px-6 py-2 bg-brand-blue text-black font-bold rounded-xl">Save</button>
-                    <button type="button" onClick={() => setEditingService(null)} className="px-6 py-2 bg-zinc-800 rounded-xl">Cancel</button>
+                    <button type="submit" className="px-6 py-3 bg-brand-blue text-black font-bold rounded-xl">Save</button>
+                    <button type="button" onClick={() => setEditingService(null)} className="px-6 py-3 bg-zinc-800 rounded-xl">Cancel</button>
                   </div>
                 </form>
               )}
-              {services.length === 0 && !dataLoading && !editingService && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No services in database. Run seed.sql or add one.</div>}
-              {services.map((svc) => (
-                <div key={svc.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 space-y-3">
-                  <p className="font-bold text-lg">{svc.title}</p>
-                  <p className="text-sm text-zinc-500">{svc.subtitle}</p>
-                  <div className="flex gap-3">
-                    <button onClick={() => setEditingService(svc)} className="px-4 py-2 bg-zinc-800 rounded-xl text-sm">Edit</button>
-                    <button onClick={async () => { if (!confirm(`Delete "${svc.title}"?`)) return; try { await deleteService(svc.id); await loadAll(); flash('Deleted'); } catch (err: any) { flash(err.message, true); } }} className="px-4 py-2 text-red-400 text-sm">Delete</button>
+              <div className="space-y-3">
+                {services.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-3 bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                    <div>
+                      <p className="font-bold">{s.title}</p>
+                      <p className="text-xs text-zinc-500">{s.is_published ? 'Published' : 'Draft'}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => setEditingService(s)} className="px-3 py-2 bg-zinc-800 rounded-lg text-sm">Edit</button>
+                      <button onClick={async () => { if (!confirm('Delete?')) return; try { await deleteService(s.id); await loadAll(); flash('Deleted'); } catch (err: any) { flash(err.message, true); } }} className="px-3 py-2 bg-red-500/10 text-red-400 rounded-lg text-sm"><Trash2 className="w-4 h-4" /></button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
 
           {tab === 'clients' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="font-display text-2xl font-bold">Clients</h2>
-                <button onClick={async () => {
-                  const name = window.prompt('Client name');
-                  if (!name?.trim()) return;
-                  try {
-                    await createClient({ name: name.trim(), logo_url: null, sort_order: clients.length + 1, is_published: true });
-                    await loadAll(); flash('Client added');
-                  } catch (err: any) { flash(err.message, true); }
-                }} className="flex items-center gap-2 px-4 py-2 bg-brand-blue text-black font-bold rounded-xl text-sm"><Plus className="w-4 h-4" /> Add Client</button>
-              </div>
-              {clients.length === 0 && !dataLoading && <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">No clients in database.</div>}
-              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="space-y-8">
+              <h2 className="font-display text-2xl font-bold">Clients ({clients.length})</h2>
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                const name = String(fd.get('name') || '').trim();
+                if (!name) return;
+                try {
+                  await createClient({ name, logo_url: null, sort_order: clients.length + 1, is_published: true });
+                  e.currentTarget.reset(); await loadAll(); flash('Client added');
+                } catch (err: any) { flash(err.message, true); }
+              }} className="flex flex-col sm:flex-row gap-3">
+                <input name="name" placeholder="Client name" required className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl p-3" />
+                <button type="submit" className="px-6 py-3 bg-brand-blue text-black font-bold rounded-xl">Add</button>
+              </form>
+              <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
                 {clients.map((c) => (
-                  <div key={c.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between gap-2">
-                    <input className="bg-transparent font-bold outline-none flex-1 min-w-0" value={c.name}
-                      onChange={(e) => setClients(clients.map((x) => x.id === c.id ? { ...x, name: e.target.value } : x))}
-                      onBlur={async () => { const current = clients.find((x) => x.id === c.id); if (!current) return; try { await updateClient(c.id, { name: current.name }); } catch (err: any) { flash(err.message, true); } }} />
-                    <button onClick={async () => { if (!confirm(`Delete "${c.name}"?`)) return; try { await deleteClient(c.id); await loadAll(); flash('Deleted'); } catch (err: any) { flash(err.message, true); } }} className="p-2 text-red-400"><Trash2 className="w-4 h-4" /></button>
+                  <div key={c.id} className="flex items-center justify-between gap-2 bg-zinc-900 border border-zinc-800 rounded-xl p-4">
+                    <span className="font-medium truncate">{c.name}</span>
+                    <button onClick={async () => { if (!confirm('Delete?')) return; try { await deleteClient(c.id); await loadAll(); flash('Deleted'); } catch (err: any) { flash(err.message, true); } }} className="text-red-400 p-1"><Trash2 className="w-4 h-4" /></button>
                   </div>
                 ))}
               </div>

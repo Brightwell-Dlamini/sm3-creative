@@ -15,7 +15,7 @@ const PAGES: Record<string, PageSeo> = {
   '/': {
     title: 'SM3 Creative | Digital Agency in Eswatini — Brand, Design & Strategy',
     description:
-      "SM3 Creative is Eswatini's full-service digital agency. Brand identity, web design, social media, content and marketing strategy that turn ideas into digital supremacy.",
+      "SM3 Creative is Eswatini's full-service digital agency in Manzini. Brand identity, web design, social media, content and marketing strategy that turn ideas into digital supremacy.",
     path: '/',
   },
   '/about': {
@@ -33,7 +33,7 @@ const PAGES: Record<string, PageSeo> = {
   '/projects': {
     title: 'Projects & Case Studies | SM3 Creative Work',
     description:
-      'Explore recent work from SM3 Creative: Oryx Restaurant, Eswatini Biggest Braai, The Gables, exhibition stands and more brand transformations.',
+      'Explore recent work from SM3 Creative: brand identity, digital platforms, events and institutional websites across Eswatini and the region.',
     path: '/projects',
   },
   '/workflow': {
@@ -82,6 +82,17 @@ function setCanonical(url: string) {
   link.setAttribute('href', url);
 }
 
+function setJsonLd(id: string, data: object) {
+  let el = document.getElementById(id) as HTMLScriptElement | null;
+  if (!el) {
+    el = document.createElement('script');
+    el.id = id;
+    el.type = 'application/ld+json';
+    document.head.appendChild(el);
+  }
+  el.textContent = JSON.stringify(data);
+}
+
 /** Updates document title and meta tags on every route change. */
 export default function SEO() {
   const { pathname } = useLocation();
@@ -92,19 +103,71 @@ export default function SEO() {
 
     document.title = page.title;
     setMeta('description', page.description);
-    setMeta('robots', page.noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+    setMeta(
+      'robots',
+      page.noindex
+        ? 'noindex, nofollow'
+        : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+    );
 
     setMeta('og:title', page.title, true);
     setMeta('og:description', page.description, true);
     setMeta('og:url', fullUrl, true);
     setMeta('og:image', DEFAULT_IMAGE, true);
+    setMeta('og:image:width', '1200', true);
+    setMeta('og:image:height', '630', true);
     setMeta('og:type', 'website', true);
+    setMeta('og:site_name', 'SM3 Creative', true);
+    setMeta('og:locale', 'en_SZ', true);
 
+    setMeta('twitter:card', 'summary_large_image');
     setMeta('twitter:title', page.title);
     setMeta('twitter:description', page.description);
     setMeta('twitter:image', DEFAULT_IMAGE);
 
     setCanonical(fullUrl);
+
+    if (page.path !== '/' && !page.noindex) {
+      setJsonLd('sm3-breadcrumb', {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE },
+          { '@type': 'ListItem', position: 2, name: page.title.split('|')[0].trim(), item: fullUrl },
+        ],
+      });
+    } else {
+      const existing = document.getElementById('sm3-breadcrumb');
+      if (existing) existing.remove();
+    }
+
+    if (pathname === '/services') {
+      setJsonLd('sm3-services', {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'SM3 Creative Services',
+        itemListElement: [
+          'Social Media Management',
+          'Web Design & Development',
+          'Content Creation & Management',
+          'Marketing Strategies',
+          'Consulting',
+        ].map((name, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name,
+          item: {
+            '@type': 'Service',
+            name,
+            provider: { '@type': 'Organization', name: 'SM3 Creative', url: SITE },
+            areaServed: { '@type': 'Country', name: 'Eswatini' },
+          },
+        })),
+      });
+    } else {
+      const existing = document.getElementById('sm3-services');
+      if (existing) existing.remove();
+    }
   }, [pathname]);
 
   return null;

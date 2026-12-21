@@ -31,37 +31,48 @@ export function getSupabaseAnonKey(): string | undefined {
 }
 
 export function isSupabaseConfigured(): boolean {
+  // If we already have a live client, treat as configured (avoids env race after login)
+  if (client) return true;
   const url = getSupabaseUrl();
   const key = getSupabaseAnonKey();
   return Boolean(url && key && url.startsWith('http'));
 }
 
 let client: SupabaseClient | null = null;
-let clientKey: string | null = null;
 
-/** Lazy client so runtime /env.js can load before first query. */
+/**
+ * Single shared client for the whole SPA.
+ * Never recreates after first success — recreating wipes the auth session from memory
+ * and kicks the user out of /admin.
+ */
 export function getSupabase(): SupabaseClient | null {
-  if (!isSupabaseConfigured()) {
-    client = null;
-    clientKey = null;
-    return null;
+  if (client) return client;
+
+  const url = getSupabaseUrl();
+  const key = getSupabaseAnonKey();
+  if (!url || !key || !url.startsWith('http')) return null;
+
+  client = createClient(url, key, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      storageKey: 'sm3-auth',
+    },
+  });
+
+  if (typeof console !== 'undefined') {
+    console.info(
+      '[SM3] Supabase client ready',
+      url.replace(/https?:\/\//, '').split('.')[0] + '.…'
+    );
   }
 
-  const url = getSupabaseUrl()!;
-  const key = getSupabaseAnonKey()!;
-  const stamp = `${url}::${key.slice(0, 12)}`;
-
-  if (!client || clientKey !== stamp) {
-    client = createClient(url, key);
-    clientKey = stamp;
-    if (typeof console !== 'undefined') {
-      console.info('[SM3] Supabase client ready', url.replace(/https?:\/\//, '').split('.')[0] + '.…');
-    }
-  }
   return client;
 }
 
-/** @deprecated use getSupabase() — kept for older imports */
+/** @deprecated use getSupabase() */
 export const supabase = null as unknown as SupabaseClient | null;
 
 /** Upload a file to the public media bucket. Returns the public URL. */

@@ -48,13 +48,41 @@ export default function AdminPage() {
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (!isSupabaseConfigured() || !getSupabase()) { setLoading(false); return; }
-    getSupabase()!.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
-    const { data: { subscription } } = getSupabase()!.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => subscription.unsubscribe();
+    let mounted = true;
+    const sb = getSupabase();
+    if (!sb) {
+      setLoading(false);
+      return;
+    }
+
+    sb.auth.getSession().then(({ data }) => {
+      if (!mounted) return;
+      setSession(data.session);
+      setLoading(false);
+    });
+
+    const { data: { subscription } } = sb.auth.onAuthStateChange((event, s) => {
+      if (!mounted) return;
+      if (event === 'SIGNED_OUT') {
+        setSession(null);
+        return;
+      }
+      if (s) setSession(s);
+      if (event === 'INITIAL_SESSION') {
+        setSession(s);
+        setLoading(false);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
-  useEffect(() => { if (session) loadAll(); }, [session]);
+  useEffect(() => {
+    if (session) loadAll();
+  }, [session?.user?.id]);
 
   async function loadAll() {
     setDataLoading(true);
@@ -72,10 +100,18 @@ export default function AdminPage() {
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
-    if (!getSupabase()) return;
+    const sb = getSupabase();
+    if (!sb) {
+      setAuthError('Supabase is not configured. Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+      return;
+    }
     setAuthError('');
-    const { error } = await getSupabase()!.auth.signInWithPassword({ email, password });
-    if (error) setAuthError(error.message);
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+    if (data.session) setSession(data.session);
   }
 
   async function handleLogout() {
@@ -200,7 +236,7 @@ export default function AdminPage() {
           {tab === 'settings' && (
             <div className="max-w-2xl space-y-8">
               <h2 className="font-display text-2xl font-bold">Contact & Site Settings</h2>
-              <p className="text-zinc-500 text-sm">Manage contact details and site-wide settings. Full CRUD for projects, services, clients and media is available in the other tabs.</p>
+              <p className="text-zinc-500 text-sm">Manage contact details and site-wide settings.</p>
               <form onSubmit={async (e) => { e.preventDefault(); try { await updateSiteSettings(settings); flash('Settings saved'); await loadAll(); } catch (err: any) { flash(err.message || 'Save failed', true); } }} className="space-y-6">
                 {([['company_name','Company Name'],['tagline','Tagline'],['phone_primary','Primary Phone'],['phone_secondary','Secondary Phone'],['email','Email'],['location','Location'],['whatsapp_number','WhatsApp Number (digits only)'],['instagram_url','Instagram URL'],['facebook_url','Facebook URL'],['linkedin_url','LinkedIn URL'],['philosophy_title','Philosophy Title']] as const).map(([key, label]) => (
                   <div key={key}>
@@ -230,7 +266,6 @@ export default function AdminPage() {
           {tab === 'media' && (
             <div className="space-y-8">
               <h2 className="font-display text-2xl font-bold">Media Assets</h2>
-              <p className="text-zinc-500 text-sm">Site-wide images (hero, about, etc). Project images are managed under Projects.</p>
               <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row gap-3">
                 <input placeholder="New key (e.g. hero)" className="flex-1 bg-zinc-800 border border-zinc-700 rounded-xl p-3 text-sm outline-none focus:border-brand-blue" value={newMediaKey} onChange={(e) => setNewMediaKey(e.target.value.replace(/\s+/g, '_').toLowerCase())} />
                 <label className={`px-4 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shrink-0 ${newMediaKey ? 'bg-brand-blue text-black cursor-pointer' : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'}`}>
@@ -247,12 +282,6 @@ export default function AdminPage() {
                   }} />
                 </label>
               </div>
-              {media.length === 0 && !dataLoading && (
-                <div className="text-center py-16 text-zinc-500 border border-dashed border-zinc-800 rounded-2xl">
-                  <p className="font-medium">No media in database</p>
-                  <p className="text-sm mt-2">Run seed.sql or add a key above.</p>
-                </div>
-              )}
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {media.map((asset) => (
                   <div key={asset.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
@@ -312,7 +341,7 @@ export default function AdminPage() {
                       <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileUpload(f, (url) => setEditingProject({ ...editingProject, main_image_url: url }), `projects/${Date.now()}`); e.target.value = ''; }} />
                     </label>
                   </div>
-                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingProject.is_published !== false} onChange={(e) => setEditingProject({ ...editingProject, is_published: e.target.checked })} /> Published (visible on site)</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingProject.is_published !== false} onChange={(e) => setEditingProject({ ...editingProject, is_published: e.target.checked })} /> Published</label>
                   <div className="flex gap-3">
                     <button type="submit" className="px-6 py-3 bg-brand-blue text-black font-bold rounded-xl">Save</button>
                     <button type="button" onClick={() => setEditingProject(null)} className="px-6 py-3 bg-zinc-800 rounded-xl">Cancel</button>
@@ -357,8 +386,8 @@ export default function AdminPage() {
                   <textarea placeholder="Description" rows={3} className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.description || ''} onChange={(e) => setEditingService({ ...editingService, description: e.target.value })} />
                   <input placeholder="CTA text" className="w-full bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.cta || ''} onChange={(e) => setEditingService({ ...editingService, cta: e.target.value })} />
                   <div className="grid grid-cols-2 gap-3">
-                    <input placeholder="Color class (e.g. bg-brand-blue)" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.color || ''} onChange={(e) => setEditingService({ ...editingService, color: e.target.value })} />
-                    <input placeholder="Icon name (Share2, Code, Layout, Zap, Wand2)" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.icon_name || ''} onChange={(e) => setEditingService({ ...editingService, icon_name: e.target.value })} />
+                    <input placeholder="Color class" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.color || ''} onChange={(e) => setEditingService({ ...editingService, color: e.target.value })} />
+                    <input placeholder="Icon (Share2, Code, Layout, Zap, Wand2)" className="bg-zinc-800 border border-zinc-700 rounded-xl p-3" value={editingService.icon_name || ''} onChange={(e) => setEditingService({ ...editingService, icon_name: e.target.value })} />
                   </div>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={editingService.is_published !== false} onChange={(e) => setEditingService({ ...editingService, is_published: e.target.checked })} /> Published</label>
                   <div className="flex gap-3">
